@@ -14,7 +14,7 @@ type Assignment = {round_id:string; round_code:string; assignment_type:string};
 type PreviewRow = {line:number; student_code:string; display_name:string; email:string; department_code:string; class_name:string; major_code:string};
 type Preview = {sha256:string; count:number; rows:PreviewRow[]};
 type CatalogEntry = {department_code:string; department_name:string; major_code:string; major_name:string};
-type RosterEntry = {snapshot_id:string; student_id:string; student_code:string; display_name:string; email:string; department_code:string; class_name:string|null; birth_date?:string|null; major_code:string|null; account_status:string; account_activated?:boolean; state:string; version:number; evidence_ref:string; confirmed_at:string|null; registration_submitted:boolean; registration_submitted_at:string|null; mail_status?:string|null; delivery_mode?:string|null; current_delivery_mode?:string|null; mail_ready?:boolean; mail_retry_at?:string|null; can_send_activation?:boolean};
+type RosterEntry = {snapshot_id:string; student_id:string; student_code:string; display_name:string; email:string; department_code:string; class_name:string|null; birth_date?:string|null; major_code:string|null; account_status:string; account_activated?:boolean; state:string; version:number; evidence_ref:string; confirmed_at:string|null; registration_submitted:boolean; registration_submitted_at:string|null; mail_status?:string|null; delivery_mode?:string|null; current_delivery_mode?:string|null; mail_ready?:boolean; mail_retry_at?:string|null; can_send_activation?:boolean; mail_last_sent_at?:string|null; mail_last_sent_mode?:string|null};
 type ImportResult = {new_accounts:number; confirmed:number; unchanged:number; snapshot_ids:string[]};
 
 function normalized(value:string) {
@@ -25,6 +25,23 @@ function accountActivated(row:RosterEntry) {
   // Existing API processes may still serve the response shape from before account_activated was added.
   return typeof row.account_activated === "boolean"
     ? row.account_activated : row.account_status === "ACTIVE" || row.account_status === "LOCKED";
+}
+
+function activationFilterMatches(row:RosterEntry, filter:string) {
+  if (filter==="all") return true;
+  if (filter==="activated") return accountActivated(row);
+  if (accountActivated(row)) return false;
+  return filter==="not-activated" || (
+    (row.mail_last_sent_mode ?? (row.mail_status==="SENT" ? row.delivery_mode : null))==="smtp"
+  );
+}
+
+function retryTime(row:RosterEntry) {
+  if (!row.can_send_activation && row.mail_ready && row.mail_retry_at &&
+      row.mail_status!=="ACTIVATED" && row.mail_status!=="BLOCKED") {
+    return Date.parse(row.mail_retry_at);
+  }
+  return Number.POSITIVE_INFINITY;
 }
 
 function StudentPicker({label,rows,value,onChange,placeholder,disabled}:{
@@ -94,9 +111,9 @@ export default function RosterPage({context}: {context:Context}) {
   const permissions = useMemo(()=>assignments.filter(a=>a.round_id===roundId).map(a=>a.assignment_type),[assignments,roundId]);
   const canImport = permissions.includes("ELIGIBILITY_IMPORTER");
   const canManage = permissions.includes("ELIGIBILITY_VERIFIER");
-  const refreshRoster = useCallback(async (id:string)=>{
-    if (id) setRoster(await request<RosterEntry[]>(`/rounds/${id}/roster`,context.user_id));
-    else setRoster([]);
+  const refreshRoster = useCallback(async (id:string, signal?:AbortSignal)=>{
+    const rows = id ? await request<RosterEntry[]>(`/rounds/${id}/roster`,context.user_id,{signal}) : [];
+    if (!signal?.aborted) setRoster(rows);
   },[context.user_id]);
 
   useEffect(()=>{void request<Assignment[]>("/me/round-assignments",context.user_id)
@@ -109,8 +126,25 @@ export default function RosterPage({context}: {context:Context}) {
   },[context.user_id]);
   useEffect(()=>{
     setRestoreStudent("");setRestoreReason("");setRestoreBasis("");setPreview(null);setRevokeStudent("");setSpecialStudent("");setCorrectionStudent("");setSelectedStudents(new Set());setMailErrors({});
-    void refreshRoster(roundId).catch(cause=>setError(errorMessage(cause)));
+    const controller = new AbortController();
+    void refreshRoster(roundId,controller.signal).catch(cause=>{
+      if (!controller.signal.aborted) setError(errorMessage(cause));
+    });
+    return ()=>controller.abort();
   },[roundId,refreshRoster]);
+
+  useEffect(()=>{
+    if (!roundId || busy || sendingLinks) return;
+    const nextRetry = roster.reduce((next,row)=>Math.min(next,retryTime(row)), Number.POSITIVE_INFINITY);
+    if (!Number.isFinite(nextRetry)) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(()=>{
+      void refreshRoster(roundId,controller.signal).catch(()=>{
+        if (!controller.signal.aborted) setError("Chưa cập nhật được trạng thái gửi link. Bấm Làm mới trạng thái để thử lại.");
+      });
+    },Math.max(1000, nextRetry-Date.now()+250));
+    return ()=>{window.clearTimeout(timer);controller.abort();};
+  },[roundId,roster,refreshRoster,busy,sendingLinks]);
 
   async function run(action:()=>Promise<unknown>,message:string) {
     setBusy(true);setError("");setNotice("");
@@ -130,7 +164,7 @@ export default function RosterPage({context}: {context:Context}) {
 
   const filteredRoster = roster.filter(row=>
     (stateFilter === "all" || row.state === stateFilter)
-    && (activationFilter==="all" || (activationFilter==="activated")===accountActivated(row))
+    && activationFilterMatches(row,activationFilter)
     && normalized(`${row.student_code} ${row.display_name} ${row.email}`).includes(normalized(rosterQuery.trim())));
   const canSendStudentLinks = context.base_role === "ADMIN";
   const sendableStudents = filteredRoster.filter(row=>row.can_send_activation);
@@ -156,8 +190,8 @@ export default function RosterPage({context}: {context:Context}) {
   function studentMailLabel(row:RosterEntry) {
     if(row.mail_status==="ACTIVATED") return "Đã kích hoạt";
     if(row.mail_status==="BLOCKED") return "Không đủ điều kiện gửi";
-    if(row.mail_status==="SENT") return row.delivery_mode==="smtp" ? "Máy chủ thư đã tiếp nhận" : row.delivery_mode==="development_outbox" ? "Đã lưu thư thử nghiệm trên máy" : "Đã xử lý gửi";
-    if(row.mail_status==="FAILED") return "Gửi thất bại";
+    if(row.mail_status==="SENT") return row.delivery_mode==="smtp" ? "Đã gửi email" : row.delivery_mode==="development_outbox" ? "Đã lưu thư thử nghiệm trên máy" : "Đã xử lý gửi";
+    if(row.mail_status==="FAILED") return row.mail_last_sent_at ? "Lần gửi lại thất bại" : "Gửi thất bại";
     if(row.mail_status==="SENDING") return "Đang xử lý gửi";
     if(row.mail_status==="UNKNOWN") return "Chưa rõ kết quả; có thể gửi lại";
     return "Chưa ghi nhận gửi link";
@@ -250,7 +284,7 @@ export default function RosterPage({context}: {context:Context}) {
                   }] : []),
                   ...(activationFilter !== "all" ? [{
                     key: "act",
-                    label: `Kích hoạt: ${activationFilter === "activated" ? "Đã kích hoạt" : "Chưa kích hoạt"}`,
+                    label: `Kích hoạt: ${activationFilter === "activated" ? "Đã kích hoạt" : activationFilter === "emailed" ? "Đã gửi email · chưa kích hoạt" : "Chưa kích hoạt"}`,
                     onRemove: () => setActivationFilter("all"),
                   }] : []),
                 ];
@@ -280,6 +314,7 @@ export default function RosterPage({context}: {context:Context}) {
                       <option value="all">Tất cả kích hoạt</option>
                       <option value="activated">Đã kích hoạt</option>
                       <option value="not-activated">Chưa kích hoạt</option>
+                      {canSendStudentLinks && <option value="emailed">Đã gửi email · chưa kích hoạt</option>}
                     </select>
                   </FilterBar>
                 );
@@ -291,7 +326,7 @@ export default function RosterPage({context}: {context:Context}) {
                 </div>
               ) : null}
               {canSendStudentLinks ? <div className="stack">
-                <p className="text-caption">Danh sách nhập không tự gửi thư. Chọn sinh viên đang chờ kích hoạt rồi gửi; sinh viên vẫn có thể tự yêu cầu link. Chỉ chọn trong kết quả lọc hiện tại.</p>
+                <p className="text-caption">Chọn sinh viên đang chờ kích hoạt để gửi hoặc gửi lại link trong kết quả lọc hiện tại. “Đã gửi email” là trạng thái máy chủ thư đã tiếp nhận.</p>
                 {roster.some(row=>row.current_delivery_mode==="development_outbox") ? <p className="alert alert-warning">Thư đang lưu thử nghiệm trên máy, chưa gửi đến email thật.</p> : null}
                 {roster.length && !roster.some(row=>row.mail_ready) ? <p className="alert alert-warning">Dịch vụ gửi thư chưa sẵn sàng.</p> : null}
                 <div className="account-actions">
@@ -334,8 +369,23 @@ export default function RosterPage({context}: {context:Context}) {
                        row.state === "REJECTED" ? <ThesisStatusBadge state="REJECTED" label="Đã thu hồi" /> :
                        <ThesisStatusBadge state={row.state} label={row.state} />}</td>
                   <td data-label="Kích hoạt">{accountActivated(row)?"Đã kích hoạt":"Chưa kích hoạt"}{row.account_status==="LOCKED"?" · Đã khóa":""}</td>
-                  {canSendStudentLinks?<td data-label="Trạng thái gửi link">{studentMailLabel(row)}{row.mail_retry_at&&!row.can_send_activation&&row.mail_status!=="ACTIVATED"&&row.mail_status!=="BLOCKED"?<div className="text-caption">Gửi lại sau {new Date(row.mail_retry_at).toLocaleTimeString("vi-VN")} · làm mới trang</div>:null}{mailErrors[row.student_id]?<p role="alert" className="text-danger">{mailErrors[row.student_id]}</p>:null}</td>:null}
-                  <td data-label="Đăng ký đề tài">{row.registration_submitted ? <>Đã gửi{row.registration_submitted_at ? <small className="text-caption"> · {new Date(row.registration_submitted_at).toLocaleString("vi-VN")}</small> : null}</> : "Chưa gửi"}</td>{canSendStudentLinks?<td data-label="Thao tác"><button type="button" className="btn btn-secondary btn-sm" disabled={!row.can_send_activation||!row.mail_ready||busy||sendingLinks} onClick={()=>void sendStudentLinks([row.student_id])}>Gửi link</button></td>:null}</tr>)}</tbody></table></div>
+                  {canSendStudentLinks && <td data-label="Trạng thái gửi link">
+                    {studentMailLabel(row)}
+                    {row.mail_last_sent_at && <div className="text-caption">
+                      {row.mail_last_sent_mode==="development_outbox" ? "Lần lưu thư thử gần nhất" : "Lần gửi thành công gần nhất"} · {new Date(row.mail_last_sent_at).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"})}
+                    </div>}
+                    {row.mail_retry_at && Number.isFinite(retryTime(row)) && <div className="text-caption">
+                      Có thể gửi lại sau {new Date(row.mail_retry_at).toLocaleTimeString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"})}
+                    </div>}
+                    {mailErrors[row.student_id] && <p role="alert" className="text-danger">{mailErrors[row.student_id]}</p>}
+                  </td>}
+                  <td data-label="Đăng ký đề tài">{row.registration_submitted ? <>Đã gửi{row.registration_submitted_at ? <small className="text-caption"> · {new Date(row.registration_submitted_at).toLocaleString("vi-VN")}</small> : null}</> : "Chưa gửi"}</td>
+                  {canSendStudentLinks && <td data-label="Thao tác">
+                    {accountActivated(row) || row.mail_status==="BLOCKED" ? "—" : <button type="button" className="btn btn-secondary btn-sm"
+                      disabled={!row.can_send_activation||!row.mail_ready||busy||sendingLinks} onClick={()=>void sendStudentLinks([row.student_id])}>
+                      {row.mail_last_sent_at || ["SENT","FAILED","UNKNOWN"].includes(row.mail_status??"") ? "Gửi lại link" : "Gửi link"}
+                    </button>}
+                  </td>}</tr>)}</tbody></table></div>
               {!filteredRoster.length ? (
                 <EmptyState
                   compact

@@ -7,6 +7,7 @@ const outbox = path.join(process.env.KLTN_E2E_RUN_DIR!, 'mail-outbox');
 const files = async () => fs.readdir(outbox).catch(()=>[] as string[]);
 
 test('Admin chọn SV gửi link sau import, SV vẫn tự yêu cầu được', async ({browser}) => {
+  test.setTimeout(150_000);
   const admin = await browser.newContext();
   const student = await browser.newContext();
   const page = await admin.newPage();
@@ -60,6 +61,11 @@ test('Admin chọn SV gửi link sau import, SV vẫn tự yêu cầu được',
     await page.getByRole('button',{name:'Gửi link đã chọn (2)'}).click();
     await expect(page.getByText(/Đã xử lý 2 sinh viên: 2 yêu cầu gửi thành công/)).toBeVisible();
     await expect(page.getByRole('row').filter({hasText:'E2E-SEL-01'})).toContainText('Đã lưu thư thử nghiệm trên máy');
+    const pendingStudent = page.getByRole('row').filter({hasText:'E2E-SEL-02'});
+    const resend = pendingStudent.getByRole('button',{name:'Gửi lại link',exact:true});
+    await expect(pendingStudent).toContainText('Chưa kích hoạt');
+    await expect(pendingStudent).toContainText('Lần lưu thư thử gần nhất');
+    await expect(resend).toBeDisabled();
     const adminFiles=(await files()).filter(f=>!beforeAdminSend.has(f));
     const adminMessages=await Promise.all(adminFiles.map(f=>fs.readFile(path.join(outbox,f),'utf8')));
     const staffMail=adminMessages.find(text=>text.startsWith('To: select01@example.invalid'))!;
@@ -74,6 +80,14 @@ test('Admin chọn SV gửi link sau import, SV vẫn tự yêu cầu được',
     await expect(sv.getByText('Đã cập nhật mật khẩu. Bạn có thể đăng nhập.')).toBeVisible();
     await page.getByRole('row').filter({hasText:'E2E-SEL-03'}).getByRole('button',{name:'Gửi link',exact:true}).click();
     await expect(page.getByText(/Đã xử lý 1 sinh viên: 1 yêu cầu gửi thành công/)).toBeVisible();
+    await expect(resend).toBeEnabled({timeout:65_000});
+    const beforeResend = new Set(await files());
+    await resend.click();
+    await expect(resend).toBeDisabled();
+    await expect.poll(async()=>{
+      const newFiles=(await files()).filter(file=>!beforeResend.has(file));
+      return Promise.all(newFiles.map(file=>fs.readFile(path.join(outbox,file),'utf8')));
+    }).toEqual([expect.stringContaining('To: select02@example.invalid')]);
     // Actual UI: restore requires a new decision; it is distinct from account lock.
     await page.goto('/administration/assignments');
     await page.getByRole('combobox',{name:'Đợt',exact:true}).selectOption({label:'SYN-DEMO · OPEN'});

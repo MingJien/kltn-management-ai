@@ -20,6 +20,7 @@ from backend.services.roster import (
 )
 
 STUDENT_MAIL_ACTIONS = ("STUDENT_ACTIVATION_SENDING", "STUDENT_ACTIVATION_SENT", "STUDENT_ACTIVATION_FAILED")
+STUDENT_MAIL_CHANNELS = {"Kênh gửi: SMTP": "smtp", "Kênh gửi: hộp thư thử nghiệm trên máy": "development_outbox"}
 router = APIRouter(prefix="/api/v1/rounds/{round_id}/roster", tags=["eligibility roster"])
 assignment_router = APIRouter(prefix="/api/v1/me", tags=["eligibility roster"])
 
@@ -172,21 +173,39 @@ def list_roster(round_id: UUID, user: m.UserAccount = Depends(current_user),
     student_ids = [snapshot.student_id for snapshot in latest.values()]
     profiles = session.scalars(select(m.StudentProfile).where(m.StudentProfile.id.in_(student_ids))).all() if student_ids else []
     user_ids = [profile.user_id for profile in profiles]
+    accounts = {account.id: account for account in session.scalars(
+        select(m.UserAccount).where(m.UserAccount.id.in_(user_ids)))} if user_ids else {}
     mail_events = {}
+    last_sent = {}
+    corrected = set()
     if user.base_role == "ADMIN" and user_ids:
+        email_hashes = {account.id: hashlib.sha256(account.email.encode()).hexdigest()
+                        for account in accounts.values() if account.email}
         for event in session.scalars(select(m.AuditEvent).where(
                 m.AuditEvent.resource_type == "user_account", m.AuditEvent.resource_id.in_(user_ids),
                 m.AuditEvent.action.in_((*STUDENT_MAIL_ACTIONS, "ACCOUNT_EMAIL_CORRECTED")))
                 .order_by(m.AuditEvent.occurred_at.desc(), case(
+                    (m.AuditEvent.action == "ACCOUNT_EMAIL_CORRECTED", 2),
                     (m.AuditEvent.action.in_(("STUDENT_ACTIVATION_SENT", "STUDENT_ACTIVATION_FAILED")), 1),
                     else_=0).desc(), m.AuditEvent.id.desc())):
+            if event.resource_id in corrected:
+                continue
+            if event.action == "ACCOUNT_EMAIL_CORRECTED":
+                corrected.add(event.resource_id)
+                continue
+            # A send to the old email can finish after an email correction.
+            if event.after_hash and event.after_hash != email_hashes.get(event.resource_id):
+                continue
             mail_events.setdefault(event.resource_id, event)
+            if event.action == "STUDENT_ACTIVATION_SENT":
+                last_sent.setdefault(event.resource_id, event)
     now = datetime.now(timezone.utc)
     rows = []
     for snapshot in latest.values():
         student = session.get(m.StudentProfile, snapshot.student_id)
-        account = session.get(m.UserAccount, student.user_id)
+        account = accounts[student.user_id]
         event = mail_events.get(account.id)
+        sent = last_sent.get(account.id)
         retry_at = event.occurred_at + timedelta(seconds=60) if event and event.action in STUDENT_MAIL_ACTIONS else None
         status = event.action.removeprefix("STUDENT_ACTIVATION_") if event and event.action in STUDENT_MAIL_ACTIONS else "NOT_RECORDED"
         if account.email_verified_at:
@@ -202,7 +221,9 @@ def list_roster(round_id: UUID, user: m.UserAccount = Depends(current_user),
             "department_code": session.get(m.Department, student.department_id).code,
             "email": account.email, "account_status": account.status,
             "mail_status": status if user.base_role == "ADMIN" else None,
-            "delivery_mode": ({"Kênh gửi: SMTP": "smtp", "Kênh gửi: hộp thư thử nghiệm trên máy": "development_outbox"}.get(event.source_reference, "unknown") if event else "unknown") if user.base_role == "ADMIN" else None,
+            "delivery_mode": STUDENT_MAIL_CHANNELS.get(event.source_reference if event else None, "unknown") if user.base_role == "ADMIN" else None,
+            "mail_last_sent_at": sent.occurred_at.isoformat() if sent else None,
+            "mail_last_sent_mode": STUDENT_MAIL_CHANNELS.get(sent.source_reference, "unknown") if sent else None,
             "mail_ready": mail_delivery_ready() if user.base_role == "ADMIN" else False,
             "current_delivery_mode": delivery_mode() if user.base_role == "ADMIN" else None,
             "mail_retry_at": retry_at.isoformat() if retry_at else None,
@@ -245,17 +266,23 @@ def send_student_activation(round_id: UUID, student_id: UUID,
     if not mail_delivery_ready():
         raise HTTPException(503, "Dịch vụ gửi thư chưa sẵn sàng.")
     now = datetime.now(timezone.utc)
+    recipient = _mail_recipient(account, student.display_name, "staff", student.student_code)
+    email_hash = hashlib.sha256(recipient.email.encode()).hexdigest()
     last = session.scalar(select(m.AuditEvent.occurred_at).where(
         m.AuditEvent.resource_type == "user_account", m.AuditEvent.resource_id == account.id,
-        m.AuditEvent.action.in_(STUDENT_MAIL_ACTIONS)).order_by(m.AuditEvent.occurred_at.desc()).limit(1))
+        m.AuditEvent.action.in_(STUDENT_MAIL_ACTIONS),
+        (m.AuditEvent.after_hash.is_(None) | (m.AuditEvent.after_hash == email_hash))
+    ).order_by(m.AuditEvent.occurred_at.desc()).limit(1))
     if last and last + timedelta(seconds=60) > now:
         raise HTTPException(429, "Vừa gửi cho sinh viên này; vui lòng đợi 60 giây.")
     mode = delivery_mode()
+    attempt_id = uuid4()
     session.add(m.AuditEvent(id=uuid4(), actor_id=user.id, action="STUDENT_ACTIVATION_SENDING",
-        resource_type="user_account", resource_id=account.id, occurred_at=now, correlation_id=uuid4()))
+        resource_type="user_account", resource_id=account.id, occurred_at=now,
+        after_hash=email_hash, correlation_id=attempt_id))
     session.commit()
     try:
-        _mail_link(_mail_recipient(account, student.display_name, "staff", student.student_code), "activate")
+        _mail_link(recipient, "activate")
         sent = True
     except Exception:
         sent = False
@@ -263,7 +290,7 @@ def send_student_activation(round_id: UUID, student_id: UUID,
         action="STUDENT_ACTIVATION_SENT" if sent else "STUDENT_ACTIVATION_FAILED",
         resource_type="user_account", resource_id=account.id, occurred_at=datetime.now(timezone.utc),
         source_reference="Kênh gửi: SMTP" if mode == "smtp" else "Kênh gửi: hộp thư thử nghiệm trên máy",
-        correlation_id=uuid4()))
+        after_hash=email_hash, correlation_id=attempt_id))
     session.commit()
     return {"sent": sent, "delivery_mode": mode}
 
