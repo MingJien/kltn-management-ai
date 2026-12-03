@@ -32,7 +32,7 @@ test("Nhật ký UI: Admin xem căn cứ và lịch sử tài khoản; SV/GV/TBM
     await admin.page.getByRole("button", {name:"Tạo bản nháp",exact:true}).click();
     await expect(admin.page.getByText(/Đã tạo đợt ở trạng thái bản nháp/)).toBeVisible();
     await admin.page.getByRole("link", {name:"Nhật ký hệ thống",exact:true}).click();
-    await admin.page.getByLabel("Người thao tác, lý do, căn cứ hoặc mã hồ sơ").fill(reference);
+    await admin.page.getByLabel("Người thao tác, lý do, căn cứ hoặc mã tra cứu").fill(reference);
     await admin.page.getByRole("button", {name:"Tra cứu",exact:true}).click();
     await expect(admin.page.getByRole("heading", {name:"Tạo đợt KLTN",exact:true})).toBeVisible();
     await expect(admin.page.getByText(reference, {exact:false}).filter({has:admin.page.locator("strong")})).toBeVisible();
@@ -56,7 +56,7 @@ test("Nhật ký UI: Admin xem căn cứ và lịch sử tài khoản; SV/GV/TBM
       const actor = await login(browser, key); actors.push(actor);
       await actor.page.getByRole("link", {name:"Lịch sử hoạt động",exact:true}).click();
       await expect(actor.page.getByRole("heading", {name:"Đăng nhập",exact:true}).first()).toBeVisible();
-      await actor.page.getByLabel("Người thao tác, lý do, căn cứ hoặc mã hồ sơ").fill(reference);
+      await actor.page.getByLabel("Người thao tác, lý do, căn cứ hoặc mã tra cứu").fill(reference);
       await actor.page.getByRole("button", {name:"Tra cứu",exact:true}).click();
       await expect(actor.page.getByText("Chưa có sự kiện phù hợp với phạm vi và bộ lọc đã chọn.")).toBeVisible();
       await expect(actor.page.getByText(reference, {exact:true})).toHaveCount(0);

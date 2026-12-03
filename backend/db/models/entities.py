@@ -89,6 +89,7 @@ class UserAccount(UuidPrimaryKeyMixin, TimestampMixin, VersionedMixin, Base):
     email: Mapped[Optional[str]] = mapped_column(String(255))
     password_hash: Mapped[Optional[str]] = mapped_column(String(255))
     email_verified_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    avatar_file_id: Mapped[Optional[uuid.UUID]] = fk("stored_file.id", nullable=True)
     base_role: Mapped[str] = mapped_column(String(20), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="ACTIVE", server_default="ACTIVE")
 

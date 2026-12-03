@@ -47,14 +47,14 @@ export default function ProfilePopup({ context, onLogout }: ProfilePopupProps) {
         aria-haspopup="dialog"
         onClick={() => setOpen((prev) => !prev)}
       >
-        {context.base_role==="LECTURER"?<LecturerAvatar url={context.avatar_url} name={context.display_name} size="xs"/>:<UserRound size={19} aria-hidden="true" />}
+        {context.avatar_url || context.base_role==="LECTURER"?<LecturerAvatar url={context.avatar_url} name={context.display_name} size="xs"/>:<UserRound size={19} aria-hidden="true" />}
       </button>
 
       {open && (
         <section className="profile-popup" role="dialog" aria-label="Hồ sơ cá nhân">
           <div className="profile-popup__header">
             <span className="header__avatar profile-popup__avatar" aria-hidden="true">
-              {context.base_role==="LECTURER"?<LecturerAvatar url={context.avatar_url} name={context.display_name} size="md"/>:initialsOf(context.display_name)}
+              {context.avatar_url || context.base_role==="LECTURER"?<LecturerAvatar url={context.avatar_url} name={context.display_name} size="md"/>:initialsOf(context.display_name)}
             </span>
             <div className="profile-popup__title-group">
               <strong className="profile-popup__name">{context.display_name}</strong>

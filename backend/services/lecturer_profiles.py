@@ -1,18 +1,15 @@
 """Published lecturer profiles, private edits, and independent academic approval."""
-import hashlib
-import io
 import unicodedata
-import warnings
 from pathlib import Path
 from uuid import uuid4
 
 from fastapi import HTTPException
-from fastapi.responses import FileResponse
 from sqlalchemy import and_, func, or_, select
 
 from backend.api.lecturer_profile_schemas import ProfileData
 from backend.db.models import entities as m
 from backend.services import documents, file_scanner, workflow_notices as notices
+from backend.services.avatars import image_response, read_avatar
 from backend.services.registration import profile, row_version
 from backend.services.theses import audit, effective, is_faculty_dean, now
 
@@ -265,38 +262,12 @@ def directory(session,user,q,department_id,status,limit,offset):
     return {"items":items,"total":total,"departments":[{"id":d.id,"code":d.code,"name":d.name} for d in departments]}
 
 
-def image_response(session,file_id):
-    stored=session.get(m.StoredFile,file_id) if file_id else None
-    documents.require_clean(stored,"xem ảnh đại diện")
-    root=documents.storage_root();path=(root/Path(stored.storage_key).name).resolve()
-    if path.parent!=root or not stored.storage_key.startswith("documents/") or not path.is_file():raise HTTPException(404,"Ảnh không khả dụng")
-    if hashlib.sha256(path.read_bytes()).hexdigest()!=stored.sha256:raise HTTPException(409,"Ảnh không khớp bản lưu, cần kiểm tra tệp")
-    return FileResponse(path,media_type=stored.media_type,headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"})
-
-
 async def upload_avatar(session,user,identifier,request,expected):
-    from PIL import Image, ImageOps, UnidentifiedImageError
-    from backend.api.auth import _same_app_origin
     lecturer,item=editable(session,user,identifier,expected)
-    if not _same_app_origin(request):raise HTTPException(403,"Nguồn yêu cầu không được phép")
-    content=bytearray()
-    async for chunk in request.stream():
-        content.extend(chunk)
-        if len(content)>5*1024*1024:raise HTTPException(413,"Ảnh đại diện tối đa 5 MB")
-    try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error",Image.DecompressionBombWarning)
-            with Image.open(io.BytesIO(content)) as source:
-                if source.format not in {"JPEG","PNG","WEBP"} or getattr(source,"is_animated",False):raise ValueError()
-                if min(source.size)<32 or max(source.size)>10000 or source.width*source.height>20_000_000:raise ValueError()
-                image=ImageOps.exif_transpose(source).convert("RGB")
-                image=ImageOps.fit(image,(512,512),method=Image.Resampling.LANCZOS)
-                output=io.BytesIO();image.save(output,format="PNG")
-    except (ValueError,OSError,UnidentifiedImageError,Image.DecompressionBombError,Image.DecompressionBombWarning):
-        raise HTTPException(422,"Chọn ảnh JPEG, PNG hoặc WebP tĩnh, tối thiểu 32×32 và tối đa 20 megapixel")
+    content=await read_avatar(request)
     path=None
     try:
-        stored,_,path=documents.persist_upload(session,"avatar.png",output.getvalue(),"image/png")
+        stored,_,path=documents.persist_upload(session,"avatar.png",content,"image/png")
         session.flush();file_scanner.scan(stored,path);item.avatar_file_id=stored.id;item.row_version+=1
         session.flush();result=request_out(session,user,item,lecturer);session.commit();return result
     except Exception:

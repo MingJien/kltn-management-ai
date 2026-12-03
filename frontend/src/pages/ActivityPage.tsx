@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, History, RefreshCw, Search } from "lucide-react";
 import { request, type Context } from "../api";
-import { actionLabel, resourceLabel, activityReason, type ActivityResult } from "../activity";
+import { actionLabel, resourceLabel, activityReason, activityTarget, type ActivityResult } from "../activity";
 import { errorMessage } from "../errors";
 import PageHeader from "../components/layout/PageHeader";
 import Badge from "../components/ui/Badge";
@@ -11,26 +11,29 @@ import { SkeletonCard } from "../components/ui/Skeleton";
 
 const SIZE = 25;
 const empty: ActivityResult = {items: [], total: 0, actions: [], scope: ""};
+const emptyFilters = {action: "", from: "", to: ""};
 
 export default function ActivityPage({context}: {context: Context}) {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const resourceType = params.get("resource_type") || "";
   const resourceId = params.get("resource_id") || "";
-  const [search, setSearch] = useState("");
+  const lookup = (params.get("q") || "").slice(0, 200);
+  const [search, setSearch] = useState(lookup);
   const [action, setAction] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [filters, setFilters] = useState({search: "", action: "", from: "", to: ""});
+  const [filters, setFilters] = useState(emptyFilters);
   const [page, setPage] = useState(0);
   const [revision, setRevision] = useState(0);
   const [data, setData] = useState<ActivityResult>(empty);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  useEffect(() => {setSearch(lookup); setPage(0);}, [lookup]);
   useEffect(() => {setPage(0); setData(empty);}, [resourceType, resourceId, context.user_id]);
   useEffect(() => {
     const controller = new AbortController();
     const query = new URLSearchParams({limit: String(SIZE), offset: String(page * SIZE)});
-    if (filters.search) query.set("search", filters.search);
+    if (lookup) query.set("search", lookup);
     if (filters.action) query.set("action", filters.action);
     if (filters.from) query.set("date_from", filters.from);
     if (filters.to) query.set("date_to", filters.to);
@@ -42,15 +45,31 @@ export default function ActivityPage({context}: {context: Context}) {
       .catch((cause) => {if (!controller.signal.aborted) {setData(empty); setError(errorMessage(cause));}})
       .finally(() => {if (!controller.signal.aborted) setLoading(false);});
     return () => controller.abort();
-  }, [context.user_id, filters, page, revision, resourceType, resourceId]);
+  }, [context.user_id, filters, lookup, page, revision, resourceType, resourceId]);
+
+  function applySearch(value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set("q", value);
+    else next.delete("q");
+    setParams(next);
+  }
+
+  function clearFilters() {
+    setSearch("");
+    setAction("");
+    setFrom("");
+    setTo("");
+    setPage(0);
+    setFilters(emptyFilters);
+  }
   return <div className="stack">
     <PageHeader title={context.base_role === "ADMIN" ? "Nhật ký hệ thống" : "Lịch sử hoạt động"}
       description={context.base_role === "ADMIN" ? "Tra cứu thao tác quản trị, lý do và căn cứ đã ghi nhận." : "Xem lại thao tác trên tài khoản và hồ sơ trong phạm vi."} />
-    <form className="card" onSubmit={(event) => {event.preventDefault(); setPage(0); setFilters({search: search.trim(), action, from, to});}}>
+    <form className="card" onSubmit={(event) => {event.preventDefault(); setPage(0); applySearch(search.trim()); setFilters({action, from, to});}}>
       <div className="card-body stack">
         <div className="activity-filters">
-          <div className="input-group"><label htmlFor="activity-search">Người thao tác, lý do, căn cứ hoặc mã hồ sơ</label>
-            <input className="input" id="activity-search" value={search} maxLength={200} onChange={e => setSearch(e.target.value)} placeholder="Ví dụ: đính chính email, số văn bản…" /></div>
+          <div className="input-group"><label htmlFor="activity-search">Người thao tác, lý do, căn cứ hoặc mã tra cứu</label>
+            <input className="input" id="activity-search" value={search} maxLength={200} onChange={e => setSearch(e.target.value)} placeholder="Mã nhật ký, mã hồ sơ hoặc từ khóa…" /></div>
           <div className="input-group"><label htmlFor="activity-action">Thao tác</label><select className="input" id="activity-action" value={action} onChange={e => setAction(e.target.value)}>
             <option value="">Tất cả thao tác</option>{data.actions.map(value => <option key={value} value={value}>{actionLabel(value)}</option>)}
           </select></div>
@@ -60,8 +79,8 @@ export default function ActivityPage({context}: {context: Context}) {
         <div className="activity-actions">
           <button className="btn btn-primary" disabled={loading}><Search size={16} aria-hidden="true" />Tra cứu</button>
           <button type="button" className="btn btn-secondary" disabled={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw size={16} aria-hidden="true" />Làm mới</button>
-          <button type="button" className="btn btn-ghost" disabled={loading} onClick={() => {setSearch(""); setAction(""); setFrom(""); setTo(""); setPage(0); setFilters({search:"",action:"",from:"",to:""});}}>Xóa bộ lọc</button>
-          {(resourceType || resourceId) && <Link className="btn btn-secondary" to="/activity">Xem toàn bộ phạm vi của tôi</Link>}
+          <button type="button" className="btn btn-ghost" disabled={loading} onClick={() => {clearFilters(); applySearch("");}}>Xóa bộ lọc</button>
+          {(resourceType || resourceId) && <Link className="btn btn-secondary" onClick={clearFilters} to="/activity">Xem toàn bộ phạm vi của tôi</Link>}
         </div>
       </div>
     </form>
@@ -70,7 +89,11 @@ export default function ActivityPage({context}: {context: Context}) {
     {loading && <div className="stack" role="status" aria-label="Đang tải nhật ký"><SkeletonCard /><SkeletonCard /></div>}
     {!loading && !error && !data.items.length && <EmptyState icon={<History aria-hidden="true" />} title="Chưa có sự kiện phù hợp" description="Chưa có sự kiện phù hợp với phạm vi và bộ lọc đã chọn. Thử thay đổi khoảng ngày, loại thao tác hoặc xóa bộ lọc." />}
     <div className="activity-list" aria-busy={loading}>
-      {!loading && data.items.map(item => <article className="card" key={item.id}>
+      {!loading && data.items.map(item => {
+        const target = activityTarget(item, context);
+        const eventSearch = new URLSearchParams({q:item.id});
+        const resourceSearch = new URLSearchParams({resource_type:item.resource_type,resource_id:item.resource_id});
+        return <article className="card" key={item.id}>
         <div className="card-body stack">
           <div className="activity-item__header"><h2><History size={18} aria-hidden="true" />{actionLabel(item.action)}</h2>
             <time dateTime={item.occurred_at}>{new Date(item.occurred_at).toLocaleString("vi-VN", {timeZone: "Asia/Ho_Chi_Minh"})}</time></div>
@@ -78,9 +101,17 @@ export default function ActivityPage({context}: {context: Context}) {
           {item.resource_label !== item.resource_type && <p>{item.resource_label}</p>}
           {item.reason && <p className="activity-item__text"><strong>Lý do / nội dung: </strong>{activityReason(item)}</p>}
           {item.source_reference && <p className="activity-item__text"><strong>Căn cứ / số văn bản: </strong>{item.source_reference}</p>}
-          <details className="text-caption text-muted"><summary>Mã tra cứu</summary><p>Mã nhật ký: {item.id}<br />Mã hồ sơ: {item.resource_id}</p></details>
+          {target && <Link className="btn btn-secondary btn-sm" to={target}>Mở hồ sơ liên quan</Link>}
+          <details className="text-caption text-muted" open={lookup.toLowerCase()===item.id.toLowerCase() || undefined}>
+            <summary>Mã tra cứu</summary>
+            <p className="overflow-wrap-anywhere">
+              Mã nhật ký: <Link onClick={clearFilters} to={`/activity?${eventSearch}`} title="Tra cứu sự kiện này">{item.id}</Link><br />
+              Mã hồ sơ: <Link onClick={clearFilters} to={`/activity?${resourceSearch}`} title="Xem lịch sử hồ sơ này">{item.resource_id}</Link>
+            </p>
+          </details>
         </div>
-      </article>)}
+      </article>;
+      })}
     </div>
     <nav className="pagination" aria-label="Phân trang nhật ký">
       <button type="button" className="btn btn-secondary" disabled={loading || page === 0} onClick={() => setPage(value => value - 1)}><ChevronLeft size={15} aria-hidden="true" />Trang trước</button>

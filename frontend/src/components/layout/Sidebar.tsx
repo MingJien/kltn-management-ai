@@ -461,7 +461,7 @@ export default function Sidebar({
           <div className="sidebar__footer">
             <Link to="/account" className="sidebar__user" aria-label="Quản lý tài khoản" title="Quản lý tài khoản" onClick={onClose}>
               <span className="sidebar__avatar" aria-hidden="true">
-                {isLecturer ? <LecturerAvatar url={context.avatar_url} name={context.display_name} size="sm" /> : initialsOf(context.display_name)}
+                {context.avatar_url || isLecturer ? <LecturerAvatar url={context.avatar_url} name={context.display_name} size="sm" /> : initialsOf(context.display_name)}
               </span>
               <span className="sidebar__user-info">
                 <span className="sidebar__user-name">{context.display_name}</span>

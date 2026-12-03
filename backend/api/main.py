@@ -224,7 +224,8 @@ def context(
         major_code=student.major_code if student else None,
         major_name=profile_major.name if profile_major else None,
         lecturer_code=lecturer.lecturer_code if lecturer else None,
-        avatar_url=avatar_url(lecturer) if lecturer else None,
+        avatar_url=(f"/api/v1/account/avatar?v={user.avatar_file_id}" if user.avatar_file_id
+                    else avatar_url(lecturer) if lecturer else None),
         lecturer_duties=lecturer_duties_for_user(session, user.id) if lecturer else [],
         csrf_token=csrf_token,
         can_change_password=bool(user.email_verified_at and user.password_hash and user.password_hash.startswith("$argon2")),

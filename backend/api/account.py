@@ -7,7 +7,9 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
+from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -15,6 +17,7 @@ from sqlalchemy.orm import Session
 from backend.api.auth import _login_throttled, _record_failure, _same_app_origin
 from backend.api.dependencies import current_user, get_session
 from backend.db.models import entities as m
+from backend.services import avatars, documents, file_scanner
 from backend.services.account_mail import frontend_origin, mail_delivery_ready, send_account_link
 from backend.services.account_tokens import make_token, token_account
 from backend.services.passwords import hash_password, verify_password
@@ -23,6 +26,49 @@ from backend.services.roster import EMAIL
 
 router = APIRouter(prefix="/api/v1/account", tags=["account"])
 GENERIC_LINK_MESSAGE = "Nếu thông tin hợp lệ, hướng dẫn sẽ được gửi tới email đã đăng ký."
+
+
+@router.get("/avatar", response_class=FileResponse, responses={200: {"content": {"image/png": {}}}})
+def account_avatar(user: m.UserAccount = Depends(current_user), session: Session = Depends(get_session)):
+    return avatars.image_response(session, user.avatar_file_id)
+
+
+def _save_avatar(session: Session, user: m.UserAccount, content: bytes) -> None:
+    path = None
+    try:
+        stored, _, path = documents.persist_upload(session, "avatar.png", content, "image/png")
+        session.flush()
+        verdict = file_scanner.scan(stored, path)
+        if verdict == "INFECTED":
+            raise HTTPException(422, "Ảnh bị phát hiện không an toàn. Hãy chọn ảnh khác.")
+        if verdict != "CLEAN":
+            raise HTTPException(503, "Chưa quét được ảnh đại diện. Vui lòng thử lại sau.")
+        user.avatar_file_id = stored.id
+        _audit(session, user, "ACCOUNT_AVATAR_UPDATED", user.id)
+        session.commit()
+    except Exception:
+        session.rollback()
+        if path:
+            path.unlink(missing_ok=True)
+        raise
+
+
+@router.post("/avatar", status_code=204, response_class=Response,
+             openapi_extra={"requestBody": {"required": True, "content": {
+                 "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}
+             }}})
+async def upload_account_avatar(request: Request, user: m.UserAccount = Depends(current_user),
+                                session: Session = Depends(get_session)):
+    content = await avatars.read_avatar(request)
+    await run_in_threadpool(_save_avatar, session, user, content)
+
+
+@router.delete("/avatar", status_code=204, response_class=Response)
+def remove_account_avatar(user: m.UserAccount = Depends(current_user), session: Session = Depends(get_session)):
+    if user.avatar_file_id:
+        user.avatar_file_id = None
+        _audit(session, user, "ACCOUNT_AVATAR_REMOVED", user.id)
+        session.commit()
 
 
 class ActivationRequest(BaseModel):

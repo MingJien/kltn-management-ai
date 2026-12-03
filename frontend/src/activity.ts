@@ -4,7 +4,24 @@ export type ActivityItem = {
 };
 export type ActivityResult = {items: ActivityItem[]; total: number; actions: string[]; scope: string};
 
+export function activityTarget(item: ActivityItem, context: {user_id:string; base_role:string}) {
+  const id = encodeURIComponent(item.resource_id);
+  if (item.resource_type==="user_account" && item.resource_id===context.user_id) return "/account";
+  if (item.resource_type==="topic") return "/topics?focus="+id;
+  if (context.base_role==="ADMIN") return null;
+  switch (item.resource_type) {
+    case "topic_registration":
+    case "registration": return "/registrations?focus="+id;
+    case "thesis": return "/theses/"+id;
+    case "defense_slot": return "/defense?slot="+id+"&tab=results";
+    case "thesis_change_request": return "/changes?focus="+id;
+    case "thesis_withdrawal_request": return "/withdrawals?focus="+id;
+    default: return null;
+  }
+}
+
 const actions: Record<string, string> = {
+  ACCOUNT_AVATAR_UPDATED:"Cập nhật ảnh đại diện tài khoản", ACCOUNT_AVATAR_REMOVED:"Gỡ ảnh đại diện tài khoản",
   DEFENSE_CORRECTION_REQUESTED:'Đề nghị đính chính sau khóa',DEFENSE_CORRECTION_APPROVED:'Duyệt đính chính sau khóa',
   DEFENSE_CORRECTION_REJECTED:'Không duyệt đính chính',DEFENSE_CORRECTION_CANCELLED:'Hủy đề nghị đính chính',
   DEFENSE_PRINT_SAVED:"Lưu bản xuất hội đồng để ký", THESIS_ARCHIVE_SUBMITTED:"Nộp bản khóa luận sau bảo vệ",

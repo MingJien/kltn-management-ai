@@ -8,6 +8,8 @@ import PageHeader from "../components/layout/PageHeader";
 import Badge from "../components/ui/Badge";
 import PasswordField from "../components/ui/PasswordField";
 import LecturerSelfProfile from "../components/domain/LecturerSelfProfile";
+import LecturerAvatar from "../components/domain/LecturerAvatar";
+import FileDropzone from "../components/ui/FileDropzone";
 
 export default function AccountPage({context, onPasswordChanged,onProfileChanged}: {context:Context; onPasswordChanged:()=>void;onProfileChanged?:()=>Promise<void>}) {
   const [params] = useSearchParams();
@@ -16,6 +18,11 @@ export default function AccountPage({context, onPasswordChanged,onProfileChanged
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  const [photoNotice, setPhotoNotice] = useState("");
+  const ownAvatar = context.avatar_url?.startsWith("/api/v1/account/avatar?");
 
   useEffect(() => {
     if (params.get("section") === "lecturer-profile") {
@@ -35,11 +42,44 @@ export default function AccountPage({context, onPasswordChanged,onProfileChanged
     finally {setBusy(false); setCurrentPassword(""); setNewPassword(""); setConfirm("");}
   }
 
+  async function savePhoto(file: File | null) {
+    setPhotoBusy(true);
+    setPhotoError("");
+    setPhotoNotice("");
+    try {
+      await request("/account/avatar", context.user_id, file
+        ? {method:"POST", body:file, headers:{"Content-Type":"application/octet-stream"}}
+        : {method:"DELETE"});
+      setPhoto(null);
+      await onProfileChanged?.();
+      setPhotoNotice(file ? "Đã lưu ảnh đại diện." : "Đã gỡ ảnh đại diện tài khoản.");
+    } catch (cause) {
+      setPhotoError(errorMessage(cause));
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
   return <><PageHeader title="Tài khoản của tôi" description="Thông tin định danh và bảo vệ tài khoản" />
-    {context.base_role==="LECTURER"&&<LecturerSelfProfile context={context} onProfileChanged={onProfileChanged}/>}
     <div className="grid grid-auto">
       <section className="card"><div className="card-body stack">
         <h2 className="flex items-center gap-2"><UserRound size={18} className="metric-card__icon" aria-hidden="true" />Thông tin cá nhân</h2>
+        <LecturerAvatar url={context.avatar_url} name={context.display_name} size="md"/>
+        <form className="stack" onSubmit={event=>{
+          event.preventDefault();
+          if (photo && !photoBusy) void savePhoto(photo);
+        }}>
+          <FileDropzone key={context.avatar_url || "default"} id="account-avatar-file" label="Ảnh đại diện tài khoản" accept=".jpg,.jpeg,.png,.webp"
+            maxBytes={5 * 1024 * 1024} hint="JPG, PNG hoặc WebP tĩnh · Tối đa 5 MB"
+            file={photo} onChange={setPhoto} disabled={photoBusy}/>
+          {context.base_role==="LECTURER" && <small className="text-caption">Ảnh này dùng cho tài khoản đăng nhập. Ảnh hồ sơ chuyên môn được cập nhật trong mục Hồ sơ chuyên môn.</small>}
+          <div className="button-row">
+            <button className="btn btn-primary btn-sm" disabled={!photo || photoBusy}>{photoBusy ? "Đang xử lý…" : "Lưu ảnh đại diện"}</button>
+            {ownAvatar && <button type="button" className="btn btn-secondary btn-sm" disabled={photoBusy} onClick={()=>void savePhoto(null)}>Gỡ ảnh đại diện</button>}
+          </div>
+          {photoError && <p className="alert alert-danger" role="alert">{photoError}</p>}
+          {photoNotice && <p className="alert alert-success" role="status">{photoNotice}</p>}
+        </form>
         <dl className="account-facts-grid">
           <div><dt>Họ tên</dt><dd>{context.display_name}</dd></div>
           <div><dt>Email</dt><dd>{context.email || "Chưa có"}</dd></div>
@@ -108,5 +148,6 @@ export default function AccountPage({context, onPasswordChanged,onProfileChanged
         {error ? <p className="alert alert-danger" role="alert">{error}</p> : null}
       </div></section> : null}
     </div>
+    {context.base_role==="LECTURER"&&<LecturerSelfProfile context={context} onProfileChanged={onProfileChanged}/>}
   </>;
 }
