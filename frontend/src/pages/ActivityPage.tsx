@@ -8,6 +8,8 @@ import PageHeader from "../components/layout/PageHeader";
 import Badge from "../components/ui/Badge";
 import EmptyState from "../components/ui/EmptyState";
 import { SkeletonCard } from "../components/ui/Skeleton";
+import ActivityActionFilter from "../components/domain/ActivityActionFilter";
+import ActivityDetails from "../components/domain/ActivityDetails";
 
 const SIZE = 25;
 const empty: ActivityResult = {items: [], total: 0, actions: [], scope: ""};
@@ -28,6 +30,7 @@ export default function ActivityPage({context}: {context: Context}) {
   const [data, setData] = useState<ActivityResult>(empty);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const admin = context.base_role === "ADMIN";
   useEffect(() => {setSearch(lookup); setPage(0);}, [lookup]);
   useEffect(() => {setPage(0); setData(empty);}, [resourceType, resourceId, context.user_id]);
   useEffect(() => {
@@ -68,11 +71,9 @@ export default function ActivityPage({context}: {context: Context}) {
     <form className="card" onSubmit={(event) => {event.preventDefault(); setPage(0); applySearch(search.trim()); setFilters({action, from, to});}}>
       <div className="card-body stack">
         <div className="activity-filters">
-          <div className="input-group"><label htmlFor="activity-search">Người thao tác, lý do, căn cứ hoặc mã tra cứu</label>
-            <input className="input" id="activity-search" value={search} maxLength={200} onChange={e => setSearch(e.target.value)} placeholder="Mã nhật ký, mã hồ sơ hoặc từ khóa…" /></div>
-          <div className="input-group"><label htmlFor="activity-action">Thao tác</label><select className="input" id="activity-action" value={action} onChange={e => setAction(e.target.value)}>
-            <option value="">Tất cả thao tác</option>{data.actions.map(value => <option key={value} value={value}>{actionLabel(value)}</option>)}
-          </select></div>
+          <div className="input-group"><label htmlFor="activity-search">{admin ? "Người thao tác, lý do, căn cứ hoặc mã tra cứu" : "Người thao tác, lý do hoặc căn cứ"}</label>
+            <input className="input" id="activity-search" value={search} maxLength={200} onChange={e => setSearch(e.target.value)} placeholder={admin ? "Mã nhật ký, mã hồ sơ hoặc từ khóa…" : "Nhập từ khóa…"} /></div>
+          <ActivityActionFilter actions={data.actions} value={action} onChange={setAction}/>
           <div className="input-group"><label htmlFor="activity-from">Từ ngày</label><input className="input" type="date" id="activity-from" value={from} max={to || undefined} onChange={e => setFrom(e.target.value)} /></div>
           <div className="input-group"><label htmlFor="activity-to">Đến ngày</label><input className="input" type="date" id="activity-to" value={to} min={from || undefined} onChange={e => setTo(e.target.value)} /></div>
         </div>
@@ -91,8 +92,6 @@ export default function ActivityPage({context}: {context: Context}) {
     <div className="activity-list" aria-busy={loading}>
       {!loading && data.items.map(item => {
         const target = activityTarget(item, context);
-        const eventSearch = new URLSearchParams({q:item.id});
-        const resourceSearch = new URLSearchParams({resource_type:item.resource_type,resource_id:item.resource_id});
         return <article className="card" key={item.id}>
         <div className="card-body stack">
           <div className="activity-item__header"><h2><History size={18} aria-hidden="true" />{actionLabel(item.action)}</h2>
@@ -102,13 +101,7 @@ export default function ActivityPage({context}: {context: Context}) {
           {item.reason && <p className="activity-item__text"><strong>Lý do / nội dung: </strong>{activityReason(item)}</p>}
           {item.source_reference && <p className="activity-item__text"><strong>Căn cứ / số văn bản: </strong>{item.source_reference}</p>}
           {target && <Link className="btn btn-secondary btn-sm" to={target}>Mở hồ sơ liên quan</Link>}
-          <details className="text-caption text-muted" open={lookup.toLowerCase()===item.id.toLowerCase() || undefined}>
-            <summary>Mã tra cứu</summary>
-            <p className="overflow-wrap-anywhere">
-              Mã nhật ký: <Link onClick={clearFilters} to={`/activity?${eventSearch}`} title="Tra cứu sự kiện này">{item.id}</Link><br />
-              Mã hồ sơ: <Link onClick={clearFilters} to={`/activity?${resourceSearch}`} title="Xem lịch sử hồ sơ này">{item.resource_id}</Link>
-            </p>
-          </details>
+          <ActivityDetails item={item} context={context} expanded={lookup.toLowerCase()===item.id.toLowerCase()} onLookup={clearFilters}/>
         </div>
       </article>;
       })}

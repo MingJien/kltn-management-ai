@@ -36,6 +36,27 @@ test("Nhật ký UI: Admin xem căn cứ và lịch sử tài khoản; SV/GV/TBM
     await admin.page.getByRole("button", {name:"Tra cứu",exact:true}).click();
     await expect(admin.page.getByRole("heading", {name:"Tạo đợt KLTN",exact:true})).toBeVisible();
     await expect(admin.page.getByText(reference, {exact:false}).filter({has:admin.page.locator("strong")})).toBeVisible();
+    const action = admin.page.getByRole("combobox", {name:"Thao tác",exact:true});
+    await action.click();
+    const allOptions = await admin.page.getByRole("option").count();
+    await action.fill("tao dot");
+    await expect(admin.page.getByRole("option", {name:"Tạo đợt KLTN"})).toBeVisible();
+    await expect(admin.page.getByRole("option", {name:"Đăng nhập",exact:true})).toHaveCount(0);
+    await action.fill("");
+    await expect(admin.page.getByRole("option")).toHaveCount(allOptions);
+    await action.fill("tao dot");
+    await action.press("ArrowDown");
+    await action.press("Enter");
+    await expect(action).toHaveValue("Tạo đợt KLTN");
+    await admin.page.getByRole("button", {name:"Tra cứu",exact:true}).click();
+    const event = admin.page.getByRole("article").filter({has:admin.page.getByRole("heading",{name:"Tạo đợt KLTN",exact:true})});
+    await event.getByText("Chi tiết hoạt động",{exact:true}).click();
+    await event.getByTitle("Tra cứu sự kiện này").click();
+    await expect(admin.page.getByRole("article")).toHaveCount(1);
+    await expect(event.getByText("Hoạt động gần đây trên cùng hồ sơ",{exact:true})).toBeVisible();
+    await event.getByTitle("Xem lịch sử hồ sơ này").click();
+    await expect(admin.page).toHaveURL(/resource_type=/);
+    await expect(event).toBeVisible();
     await admin.page.screenshot({path:test.info().outputPath("activity-admin.png"),fullPage:true});
     await expect(admin.page.getByText("đây là thông tin do người dùng nhập, hệ thống chưa xác minh văn bản gốc.", {exact:true})).toHaveCount(0);
 
@@ -56,7 +77,7 @@ test("Nhật ký UI: Admin xem căn cứ và lịch sử tài khoản; SV/GV/TBM
       const actor = await login(browser, key); actors.push(actor);
       await actor.page.getByRole("link", {name:"Lịch sử hoạt động",exact:true}).click();
       await expect(actor.page.getByRole("heading", {name:"Đăng nhập",exact:true}).first()).toBeVisible();
-      await actor.page.getByLabel("Người thao tác, lý do, căn cứ hoặc mã tra cứu").fill(reference);
+      await actor.page.getByLabel("Người thao tác, lý do hoặc căn cứ").fill(reference);
       await actor.page.getByRole("button", {name:"Tra cứu",exact:true}).click();
       await expect(actor.page.getByText("Chưa có sự kiện phù hợp với phạm vi và bộ lọc đã chọn.")).toBeVisible();
       await expect(actor.page.getByText(reference, {exact:true})).toHaveCount(0);

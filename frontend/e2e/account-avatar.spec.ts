@@ -10,7 +10,7 @@ async function signIn(page: Page, key: string) {
   await expect(page.getByRole("heading", {name:"Tổng quan", exact:true})).toBeVisible();
 }
 
-test("Lưu ảnh tài khoản qua lần đăng nhập và mở đúng mã nhật ký", async ({page}) => {
+test("Lưu ảnh tài khoản qua lần đăng nhập và xem chi tiết hoạt động của SV", async ({page}) => {
   await signIn(page, "sv1");
   await page.goto("/account");
   const png = await page.evaluate(() => {
@@ -37,11 +37,8 @@ test("Lưu ảnh tài khoản qua lần đăng nhập và mở đúng mã nhật
   await expect.poll(()=>displayed.evaluate((image: HTMLImageElement)=>image.naturalWidth)).toBe(512);
   await page.goto("/activity");
   const event = page.getByRole("article").filter({hasText:"Cập nhật ảnh đại diện tài khoản"});
-  await event.getByText("Mã tra cứu",{exact:true}).click();
-  await event.locator('a[title="Tra cứu sự kiện này"]').click();
-  await expect(page.getByRole("article")).toHaveCount(1);
+  await event.getByText("Chi tiết hoạt động",{exact:true}).click();
   await expect(event.getByRole("link",{name:"Mở hồ sơ liên quan"})).toHaveAttribute("href","/account");
-  await event.locator('a[title="Xem lịch sử hồ sơ này"]').click();
-  await expect(event).toBeVisible();
-  await expect(page).toHaveURL(/resource_type=user_account/);
+  await expect(event.getByRole("list",{name:"Hoạt động liên quan"})).toContainText("Đăng nhập");
+  await expect(event.getByText(/Mã nhật ký|Mã hồ sơ/)).toHaveCount(0);
 });
