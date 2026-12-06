@@ -40,6 +40,6 @@ Xem [hướng dẫn NV6 tuần 2](nv6-defense-operations.md) cho luồng xin th�
 
 Dùng Alembic để nâng database hiện có lên `20261104_0021`; không chạy lại SQL init. Máy chủ cần PostgreSQL, ClamAV và hai mẫu DOCX chính thức do Khoa cung cấp (qua kho theo đợt hoặc `KLTN_OFFICIAL_TEMPLATE_DIR`). Mẫu nguồn, bản ký, tệp SV và cấu hình thật không thuộc repository. Xác nhận nhận xét hiện thực hiện bằng tài khoản có phân công, không phải chữ ký số bằng chứng thư.
 
-Kết quả chạy thật, lệnh tái kiểm và giới hạn kiểm chứng được ghi tại [minh chứng NV6](../evidence/nv6-week1-validation.md).
+Kết quả chạy thật, lệnh tái kiểm và giới hạn kiểm chứng được ghi tại [kiểm chứng bàn giao NV6](../evidence/nv6-release-validation-2026-11-18.md).
 
-Tái kiểm luồng thay đổi nhóm: [minh chứng tích hợp](../evidence/nv6-group-review-validation.md).
+Tái kiểm luồng thay đổi nhóm: [báo cáo kiểm thử hồi quy](../evidence/nv6-retest-2026-11-28.md).

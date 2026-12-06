@@ -51,7 +51,7 @@ Hệ thống lưu kết quả tổng hợp cùng bản chốt để tránh tính
 - Trong Kết quả & xuất, xem bảng từng SV và phần còn thiếu trước khi chốt. Trên thẻ hội đồng, mở **Đối chiếu bảng điểm trước khi khóa**, kiểm tra số phiên đã chốt rồi mới khóa. Điều phối xuất Mẫu 10/11 tại phần bảng điểm toàn đợt. Lịch sử phiên có liên kết tới nhật ký theo đúng quyền. Đã khóa thì không mở sửa như bản chưa ký.
 - Với SV vắng trong phiên đã chốt: TBM/điều phối được giao mở Kết quả & xuất, ghi quyết định của Khoa (không đạt do vắng hoặc cho bảo vệ bổ sung), số/căn cứ và lý do. Hệ thống lưu người và thời điểm riêng, không sửa hồ sơ buổi cũ hay tự cho 0. Nếu được phép bổ sung, mở **Xếp lịch bảo vệ bổ sung theo quyết định**, chọn hội đồng còn mở, chọn đúng SV, giờ và phòng. Phiên mới chỉ điểm danh/chấm/lập biên bản cho các SV này; bạn đã bảo vệ giữ nguyên điểm. Khi đã dùng quyết định xếp lịch, không sửa lại căn cứ cũ.
 
-Làm tròn theo Khoản 2 Điều 11 QĐ 2919: từng phiếu một chữ số, lấy trung bình các phiếu hợp lệ rồi làm tròn một chữ số. Xem [dẫn chứng và phạm vi kiểm chứng](../evidence/defense-delivery-validation-2026-11-10.md).
+Làm tròn theo Khoản 2 Điều 11 QĐ 2919: từng phiếu một chữ số, lấy trung bình các phiếu hợp lệ rồi làm tròn một chữ số. Xem [kiểm chứng luồng bảo vệ](../evidence/nv6-retest-2026-11-28.md#kiểm-chứng-để-chốt-nv6).
 
 ## Điều chỉnh lịch trước buổi bảo vệ
 

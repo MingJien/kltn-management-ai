@@ -70,3 +70,6 @@ postgres-data/
 # Biểu mẫu và quy định do Khoa cung cấp: chỉ đọc tại máy, không đưa bản sao lên Git
 /docs/BieuMau/
 /docs/QuyDinh/
+
+# Local documentation archive
+/docs/Tài liệu cũ/
