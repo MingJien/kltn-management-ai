@@ -35,4 +35,4 @@ Chọn FastAPI modular monolith, chia module theo ownership nghiệp vụ trong 
 
 - [Yêu cầu nghiệp vụ](../requirements/business-requirements.md)
 - [Kiến trúc hệ thống](../design/architecture.md)
-- [Quyết định thiết kế CSDL](../design/database-design-decisions.md)
+- [Quy tắc CSDL](../design/database-rules.md)

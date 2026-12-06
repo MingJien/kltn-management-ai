@@ -93,6 +93,6 @@ flowchart TD
 - Metric/log không dùng PII làm label; mọi service dùng correlation ID.
 - Hosting, SSO, region/provider, retention và SLA là quyết định triển khai, không giả thành nghiệp vụ.
 
-## Runtime prototype từ 25/09/2026
+## Triển khai hiện hành
 
-Cấu trúc giữ modular monolith: `backend/api` nhận HTTP/validate DTO; `backend/services` thực thi use case và transaction; `backend/db` giữ mô hình và migration; `backend/ai` xử lý nguồn, embedding, truy xuất; `frontend` là React shell. PostgreSQL `kltn_management` giữ nghiệp vụ trong 34 bảng; Qdrant local/service giữ chỉ mục AI thử nghiệm có thể tạo lại từ corpus giả. Bản này chưa ghi metadata corpus vào PostgreSQL. Hệ thống dùng email/mật khẩu băm Argon2id; quyền SV/GV/TBM chỉ gắn sau khi đối chiếu hồ sơ. Runtime đăng nhập email/mật khẩu, kích hoạt email, đặt lại mật khẩu và cookie phiên đã được kiểm trên dữ liệu giả. Tích hợp SSO của Trường không thuộc phạm vi hiện tại. UUID header chỉ được chấp nhận khi `KLTN_ENV=development|test` và `KLTN_DEV_AUTH=true`. Xuất biểu mẫu đi qua template adapter/version như [thiết kế riêng](xuat-bieu-mau.md); hiện không có runtime export exact Mẫu 9.
+Xem README để biết trạng thái chức năng và cách chạy hệ thống. Các tài liệu trong thư mục này mô tả kiến trúc, dữ liệu và luồng nghiệp vụ.

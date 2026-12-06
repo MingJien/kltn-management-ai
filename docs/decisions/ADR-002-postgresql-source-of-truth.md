@@ -32,6 +32,6 @@ PostgreSQL lưu state, quyền ngữ cảnh, metadata/version, kết quả kiể
 
 ## Tham chiếu
 
-- [Quyết định thiết kế CSDL](../design/database-design-decisions.md)
+- [Quy tắc CSDL](../design/database-rules.md)
 - [ERD PostgreSQL hiện hành](../design/erd-kltn-management.md)
 - [Thiết kế similarity/RAG](../ai/similarity-design.md)
