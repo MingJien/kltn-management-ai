@@ -22,7 +22,7 @@
 
 ## Kiểm tra bao phủ bắt buộc
 
-- 18 câu hỏi GVHD: đối chiếu đủ tại `18-cau-hoi-gvhd-mapping.md`.
+- Các kết luận nghiệp vụ đã trao đổi với GVHD được ghi trong [yêu cầu nghiệp vụ](business-requirements.md) và [quy tắc nghiệp vụ](business-rules.md).
 - Bảy luồng A–G: có trong `business-process.md` và `business-process.drawio`.
 - Mỗi requirement có ít nhất một nguồn; mỗi use case có requirement; mọi điều kiện chưa có nguồn áp dụng có giá trị mặc định an toàn.
 - Không có base role hoặc use case “cán bộ KLTN”; không có Admin bypass; không có use case AI duyệt/chấm/ký.

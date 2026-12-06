@@ -45,6 +45,5 @@ npm run build --prefix frontend
 - [ERD hiện hành](docs/design/erd-kltn-management.md) · [ERD theo cụm](docs/design/erd-clusters/README.md)
 - [Từ điển dữ liệu](docs/design/database-dictionary.md)
 - [Quy trình đăng ký](docs/design/registration-workflow.md)
-- [Minh chứng cấu trúc CSDL](docs/evidence/official-db-validation.md)
 
 Repository không chứa dữ liệu thật hay cấu hình bí mật. Nội dung AI thử nghiệm dùng corpus giả cục bộ; việc gửi tài liệu cho dịch vụ AI cần theo chính sách của Khoa/Trường.

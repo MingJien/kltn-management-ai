@@ -67,3 +67,6 @@ postgres-data/
 # Phiếu góp ý gốc và tài liệu giao diện nhận riêng, chỉ lưu trên máy
 /docs/30092026_Chien-KLTN.pdf
 /docs/ThamKhao_UI.docx
+
+# Local documentation archive
+/docs/Tài liệu cũ/
