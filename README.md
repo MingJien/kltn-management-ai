@@ -10,7 +10,8 @@
 - Phân công phản biện, nhận xét Mẫu 7/8, xác nhận điều kiện bảo vệ và xét điểm thưởng công bố khoa học theo từng sinh viên.
 - Lập hội đồng, xếp và đổi lịch, điểm danh, chấm điểm, lập biên bản, chốt kết quả và xuất Mẫu 6, 9, 10, 11 từ biểu mẫu gốc. Có xử lý bảo vệ bổ sung, đính chính sau khóa và lịch sử phát hành bản in.
 - Sau bảo vệ, nhóm nộp bản hoàn thiện và TBM duyệt đúng phiên bản. Kho nội bộ giữ lịch sử từng lần nộp, hỗ trợ tìm không dấu theo đề tài, MSSV, tên SV, GVHD, lớp và ngành. Từ thống kê có thể mở danh sách nộp lưu đúng đợt và bộ môn.
-- Có bản thử nghiệm tìm đề tài tương tự và so sánh cặp báo cáo PDF/Word, hỗ trợ OCR khi cấu hình Tesseract. Chatbot hiện truy xuất đoạn nguồn và trích dẫn; chất lượng AI trên dữ liệu thực tế và chức năng sinh câu trả lời cần tiếp tục hoàn thiện, đánh giá.
+- NV7 tuần 2 tích hợp tìm đề tài theo từ khóa và ngữ nghĩa từ kho được phép xem, đối chiếu cuốn báo cáo với kho sau khi nộp, gợi ý đề tài đang mở và gợi ý GVHD theo hồ sơ chuyên môn đã xác nhận.
+- Chatbot hiện truy xuất đoạn nguồn và trích dẫn. Chức năng sinh câu trả lời và đánh giá chất lượng trên dữ liệu thực của Khoa thuộc giai đoạn tiếp theo.
 
 ## Ràng buộc chính
 
@@ -40,3 +41,5 @@ Mở http://127.0.0.1:1573. Cấu hình và mật khẩu nằm trong `.env` cụ
     npm run build --prefix 'D:\KLTN\frontend'
 
 [Kiểm chứng NV6](docs/evidence/nv6-release-validation-2026-11-18.md) · [Kiểm tra lại TC01–TC41](docs/evidence/nv6-retest-2026-11-28.md) · [Hội đồng và bảo vệ](docs/design/nv6-defense-operations.md) · [Kho nội bộ và thống kê](docs/design/nv6-archive-reporting.md) · [Biểu mẫu](docs/design/defense-forms.md) · [AI thử nghiệm](docs/ai/prototype.md)
+
+[Thiết kế và vận hành NV7 tuần 2](docs/ai/nv7-week2.md) · [Kết quả kiểm chứng NV7 tuần 2](docs/evidence/nv7-week2-validation.md)

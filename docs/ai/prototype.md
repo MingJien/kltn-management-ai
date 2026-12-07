@@ -1,5 +1,7 @@
 # Prototype AI và giới hạn bằng chứng
 
+Trang này ghi lại prototype ban đầu. Cách tìm kiếm dữ liệu kho, gợi ý GVHD và luồng đối chiếu đang dùng được mô tả tại [NV7 tuần 2](nv7-week2.md).
+
 Nguồn nghiệp vụ SRC-PROJECT-DEC-20260925. Dữ liệu trong `data/` hoàn toàn giả lập và không đại diện cho 7 KLTN thật. Tài liệu thật chỉ được xử lý cục bộ khi có quyền, không commit Git.
 
 ## Pipeline đã có mã

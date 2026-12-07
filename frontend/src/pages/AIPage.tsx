@@ -1,6 +1,7 @@
 import ReportSimilarity from "../components/domain/ReportSimilarity";
 import { errorMessage } from "../errors";
 import { FormEvent, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import type { SearchHit, ChatResult } from "../api";
 import { request } from "../api";
 import ThesisStatusBadge from "../components/domain/ThesisStatusBadge";
@@ -37,7 +38,10 @@ const PROMPT_STARTERS = [
 ];
 
 export default function AIPage({ userId, canCompareReports }: AIPageProps) {
-  const [activeTab, setActiveTab] = useState<"chat" | "similarity" | "reports">("chat");
+  const [params] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<"chat" | "similarity" | "reports">(
+    params.get("tab") === "similarity" ? "similarity" : "chat",
+  );
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [question, setQuestion] = useState("");
@@ -324,7 +328,7 @@ export default function AIPage({ userId, canCompareReports }: AIPageProps) {
                         <Badge variant="info">{SOURCE_TYPE_LABELS[hit.source_type] || hit.source_type}</Badge>
                       </div>
 
-                      {hit.excerpt && (
+                      {hit.excerpt && hit.origin_type !== "MANAGED_THESIS" && (
                         <p className="text-body-sm ai-hit-excerpt">
                           "{hit.excerpt}"
                         </p>
@@ -332,12 +336,14 @@ export default function AIPage({ userId, canCompareReports }: AIPageProps) {
 
                       <div className="flex items-center gap-4 mb-3">
                         <span className="text-caption text-muted">
-                          Nguồn: {hit.provenance} · v{hit.source_version}
+                          {hit.provenance} · {hit.source_ref && `${hit.source_ref} · `}Bản {hit.source_version}
                         </span>
                       </div>
 
-                      {/* Score bar */}
-                      <div className="flex items-center gap-3">
+                      {hit.origin_type === "MANAGED_THESIS" ?
+                        <Link to={`/repository?focus=${encodeURIComponent(hit.source_id)}`} className="btn btn-link btn-sm">
+                          Mở hồ sơ lưu
+                        </Link> : <div className="flex items-center gap-3">
                         <div className="ai-score-track">
                           <div
                             className="ai-score-fill"
@@ -347,7 +353,7 @@ export default function AIPage({ userId, canCompareReports }: AIPageProps) {
                         <span className="text-caption ai-score-value">
                           {hit.score.toFixed(3)}
                         </span>
-                      </div>
+                      </div>}
 
                       {hit.source_url && (
                         <a

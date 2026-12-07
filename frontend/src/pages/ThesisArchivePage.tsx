@@ -252,6 +252,7 @@ export default function ThesisArchivePage({context}: {context:Context}) {
   const filtered = Boolean(search.trim()||round||department||(mode==="work"&&state));
   return <div className="stack defense-page archive-page">
     <PageHeader title="Kho khóa luận nội bộ" description="Tra cứu bản đã duyệt và theo dõi việc nộp lưu theo phạm vi được giao.">
+      {!focus && mode === "catalog" && <Link to="/ai?tab=similarity" className="btn btn-secondary">Tìm theo nội dung đề tài</Link>}
       <button type="button" className="btn btn-secondary" disabled={loading} onClick={refresh}><RefreshCw size={15} aria-hidden="true"/>Làm mới</button>
     </PageHeader>
     {error && <p className="alert alert-danger" role="alert">{error}</p>}

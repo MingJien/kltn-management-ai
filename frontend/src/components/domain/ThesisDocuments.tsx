@@ -10,6 +10,7 @@ import { formatDate, ReviewForm, Reviews, Status } from "./CoreForms";
 import PrintHistory from "./PrintHistory";
 import FileReviewButton from "./FileReviewButton";
 import VersionTimeline from "./VersionTimeline";
+import ReportCheck from "./ReportCheck";
 
 export type CoreRun = (action: () => Promise<unknown>, message: string, onConflict?: () => void) => Promise<boolean>;
 
@@ -95,6 +96,8 @@ function DocumentCard({doc, thesis, deadline, progressEvidenceIds, userId, busy,
         <div className="flex justify-between gap-3"><strong>Phiên bản {version.version_no} · {version.file_name}</strong><Status value={version.state} /></div>
         <p className="text-body-sm text-muted">{version.submitted_by_name} · {formatDate(version.submitted_at)} · {(version.byte_size/1024).toFixed(1)} KB</p>
         {version.late && <strong className="late-badge" aria-label="Nộp trễ">Nộp trễ</strong>}
+        {clean && doc.document_type === "REPORT" && <ReportCheck key={version.id}
+          userId={userId} path={`/theses/${thesis.id}/documents/${doc.id}/versions/${version.id}/similarity`} />}
         {version.due_at_at_submission && <p className="text-caption">Hạn áp dụng lúc nộp: {formatDate(version.due_at_at_submission)}</p>}
         <p className={`text-body-sm ${clean ? "text-muted" : "alert alert-warning"}`}>{scanLabel(version.scan_state)}{!clean ? " — bản này chưa thể tải xuống hoặc dùng để duyệt." : ""}</p>
         {["QUARANTINED", "FAILED"].includes(version.scan_state) && <button type="button" className="btn btn-secondary btn-sm" disabled={busy}

@@ -2887,3 +2887,11 @@ input[type="file"].input::file-selector-button:hover {
     text-align: left;
   }
 }
+.report-match-columns {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+.report-match-columns blockquote {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

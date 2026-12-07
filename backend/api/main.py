@@ -25,6 +25,7 @@ from backend.api.nv6_reporting import router as nv6_reporting_router
 from backend.api.thesis_changes import router as thesis_changes_router
 from backend.api.lecturer_profiles import router as lecturer_profiles_router
 from backend.api.withdrawals import router as withdrawals_router
+from backend.api.nv7 import router as nv7_router
 from backend.api.dependencies import current_user, get_session
 from backend.api.schemas import (
     ContextOut, ErrorOut, HealthOut, LecturerDecision, RejectedProposalResolution, MemberResponse,
@@ -71,6 +72,7 @@ app.add_middleware(
     expose_headers=["X-Document-Code", "X-Exported-At", "X-Print-SHA256", "Content-Disposition"],
 )
 app.include_router(auth_router)
+app.include_router(nv7_router)
 app.include_router(account_router)
 app.include_router(roster_router)
 app.include_router(assignment_router)
@@ -268,20 +270,14 @@ def lecturers(topic_id: UUID | None = None, query_text: str = Query(default="",m
         raise HTTPException(403, "Student or lecturer required")
     viewer = profile(session, user, user.base_role)
     topic=get_visible_topic(session,user,topic_id) if topic_id else None
-    from backend.services.faculty_pool import lecturer_choices, suggestion
-    from backend.services.advisor_capacity import require_capacity
+    from backend.services.recommendations import advisor_rank
     text=(topic.title+" "+(topic.description or "")) if topic else query_text
     result=[]
-    for row in lecturer_choices(session,viewer.department_id,text):
+    for row, available, suggestion in advisor_rank(session, viewer.department_id, text):
         department=session.get(m.Department,row.department_id)
         faculty=session.get(m.Faculty,department.faculty_id)
-        try:
-            require_capacity(session,row.id)
-            available=True
-        except HTTPException:
-            available=False
         result.append(LecturerOut(id=row.id,display_name=row.display_name,lecturer_code=row.lecturer_code,
-            department_name=department.name,faculty_name=faculty.name,available=available,**suggestion(row,text)))
+            department_name=department.name,faculty_name=faculty.name,available=available,**suggestion))
     return result
 
 
@@ -481,16 +477,25 @@ def _ai_index():
 def similar_topics(
     payload: SimilarTopicRequest,
     user: m.UserAccount = Depends(current_user),
+    session: Session = Depends(get_session),
 ) -> list[SearchResult]:
     from backend.ai.processing import normalize
-    index = _ai_index()
+    from backend.ai.ranking import provider
+    from backend.services.archive_search import similar
     query = normalize(" ".join([payload.title, payload.abstract or "", " ".join(payload.keywords), payload.domain or ""]))
-    scope = "INTERNAL" if user.base_role == "LECTURER" else "PUBLIC"
-    return [SearchResult(**hit.__dict__) for hit in index.search(
-        query, scope=scope,
-        source_types={"THESIS", "CAPSTONE_PROJECT", "TERM_PROJECT", "COURSE_PROJECT"},
-        representation="TOPIC", limit=payload.limit,
-    )]
+    results = [SearchResult(**item) for item in similar(session, user, query, payload.limit)]
+    if len(results) >= payload.limit or provider() is None:
+        return results
+    try:
+        external = _ai_index().search(
+            query, scope="PUBLIC", source_types={"THESIS", "CAPSTONE_PROJECT", "TERM_PROJECT", "COURSE_PROJECT"},
+            representation="TOPIC", limit=payload.limit - len(results), production_only=True,
+        )
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).info("External corpus unavailable (%s)", type(exc).__name__)
+        return results
+    return results + [SearchResult(**hit.__dict__) for hit in external if hit.origin_type == "IMPORTED_DOCUMENT"]
 
 
 @app.get("/api/v1/ai/reports")
@@ -603,3 +608,37 @@ async def stop_extension_deadline_monitor():
     if task:
         task.cancel()
         with suppress(asyncio.CancelledError):await task
+
+
+@app.on_event("startup")
+async def start_report_similarity_worker():
+    import asyncio
+    import logging
+    from backend.services.report_checks import process_next
+
+    default = "false" if os.getenv("KLTN_ENV") == "test" else "true"
+    if os.getenv("KLTN_NV7_WORKER", default).lower() != "true":
+        return
+
+    async def monitor():
+        while True:
+            worked = False
+            try:
+                worked = await asyncio.to_thread(process_next)
+            except Exception as exc:
+                logging.getLogger(__name__).warning("Report queue retry (%s)", type(exc).__name__)
+            await asyncio.sleep(0.2 if worked else 3)
+
+    app.state.report_similarity_worker = asyncio.create_task(monitor())
+
+
+@app.on_event("shutdown")
+async def stop_report_similarity_worker():
+    import asyncio
+    from contextlib import suppress
+
+    task = getattr(app.state, "report_similarity_worker", None)
+    if task:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task

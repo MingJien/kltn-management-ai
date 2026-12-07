@@ -177,6 +177,249 @@
         }
       }
     },
+    "/api/v1/ai/topic-recommendations": {
+      "post": {
+        "tags": [
+          "Hỗ trợ tìm kiếm và đối chiếu KLTN"
+        ],
+        "summary": "Topic Recommendations",
+        "operationId": "topic_recommendations_api_v1_ai_topic_recommendations_post",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopicPreferences"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TopicSuggestion"
+                  },
+                  "title": "Response Topic Recommendations Api V1 Ai Topic Recommendations Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/theses/{thesis_id}/documents/{document_id}/versions/{version_id}/similarity": {
+      "get": {
+        "tags": [
+          "Hỗ trợ tìm kiếm và đối chiếu KLTN"
+        ],
+        "summary": "Report Check",
+        "operationId": "report_check_api_v1_theses__thesis_id__documents__document_id__versions__version_id__similarity_get",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "thesis_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Thesis Id"
+            }
+          },
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCheck"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Hỗ trợ tìm kiếm và đối chiếu KLTN"
+        ],
+        "summary": "Start Report Check",
+        "operationId": "start_report_check_api_v1_theses__thesis_id__documents__document_id__versions__version_id__similarity_post",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "thesis_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Thesis Id"
+            }
+          },
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          },
+          {
+            "name": "X-Dev-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCheck"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/account/avatar": {
       "get": {
         "tags": [
@@ -26776,6 +27019,110 @@
         ],
         "title": "ReopenInput"
       },
+      "ReportCheck": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "NOT_REQUESTED",
+              "PENDING",
+              "DONE",
+              "FAILED"
+            ],
+            "title": "State"
+          },
+          "policy": {
+            "type": "string",
+            "title": "Policy"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "checked_sources": {
+            "type": "integer",
+            "title": "Checked Sources"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/ReportMatch"
+            },
+            "type": "array",
+            "title": "Matches"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "policy",
+          "warnings",
+          "checked_sources",
+          "matches"
+        ],
+        "title": "ReportCheck"
+      },
+      "ReportMatch": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TEXT",
+              "SEMANTIC"
+            ],
+            "title": "Kind"
+          },
+          "left": {
+            "type": "string",
+            "title": "Left"
+          },
+          "right": {
+            "type": "string",
+            "title": "Right"
+          },
+          "left_excerpt": {
+            "type": "string",
+            "title": "Left Excerpt"
+          },
+          "right_excerpt": {
+            "type": "string",
+            "title": "Right Excerpt"
+          },
+          "archive_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Archive Id"
+          },
+          "archive_number": {
+            "type": "integer",
+            "title": "Archive Number"
+          },
+          "thesis_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Thesis Id"
+          },
+          "source_title": {
+            "type": "string",
+            "title": "Source Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "left",
+          "right",
+          "left_excerpt",
+          "right_excerpt",
+          "archive_id",
+          "archive_number",
+          "thesis_id",
+          "source_title"
+        ],
+        "title": "ReportMatch"
+      },
       "RequirementInput": {
         "properties": {
           "requirement_type": {
@@ -28388,6 +28735,32 @@
         ],
         "title": "TopicOut"
       },
+      "TopicPreferences": {
+        "properties": {
+          "round_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Round Id"
+          },
+          "interests": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Interests",
+            "default": ""
+          },
+          "skills": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Skills",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "round_id"
+        ],
+        "title": "TopicPreferences"
+      },
       "TopicRegisteredStudentOut": {
         "properties": {
           "student_id": {
@@ -28443,6 +28816,38 @@
           "display_name"
         ],
         "title": "TopicRegisteredStudentOut"
+      },
+      "TopicSuggestion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "title",
+          "reasons"
+        ],
+        "title": "TopicSuggestion"
       },
       "TopicUpdate": {
         "properties": {

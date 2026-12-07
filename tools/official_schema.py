@@ -7,6 +7,7 @@ instead of silently importing an old table into the official baseline.
 
 SELECTED_TABLES = frozenset(
     {
+        "report_similarity_job",
         "academic_year", "advisor_assignment", "audit_event", "department", "department_major",
         "document", "document_deadline", "document_version", "eligibility_snapshot", "faculty", "lecturer_profile",
         "member_work_assignment", "organizational_position", "official_form", "official_form_version",
@@ -22,6 +23,7 @@ SELECTED_TABLES = frozenset(
 )
 
 TABLE_INFO = {
+    "report_similarity_job": ("Đối chiếu cuốn báo cáo", "Tác vụ và bằng chứng đối chiếu theo phiên bản nộp"),
     "defense_schedule_notice": ("Danh sách bảo vệ đã công bố", "Phiên bản lịch chung để sinh viên xem và tải theo phạm vi"),
     "defense_correction": ("Đính chính hồ sơ bảo vệ", "Đề nghị, đối chiếu và quyết định sau khóa"),
     "defense_print_record": ("Bản in kết quả bảo vệ đã lưu", "Tệp xuất bất biến, phạm vi, phiên bản mẫu và mã đối chiếu"),

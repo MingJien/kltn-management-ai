@@ -162,6 +162,14 @@ def main() -> int:
         writer.write(synthetic_pdf)
         env['KLTN_E2E_NV6_FILE'] = str(synthetic_pdf)
         specs = {Path(arg).name for arg in sys.argv[1:]}
+        if "nv7-week2.spec.ts" in specs:
+            from tools.e2e_nv7_fixture import seed
+            with Session(private_engine) as session, session.begin():
+                assert session.scalar(text("select current_schema()")) == schema
+                report_id, archive_id, round_id = seed(session, datetime.now(timezone.utc))
+                env.update(KLTN_E2E_NV7_REPORT=str(report_id), KLTN_E2E_NV7_ARCHIVE=str(archive_id),
+                           KLTN_E2E_NV7_ROUND=str(round_id), KLTN_NV7_WORKER="true")
+            private_engine.dispose()
         if "ai-report-live.spec.ts" in specs:
             from tools.e2e_ai_fixture import add_report_pair
             with Session(private_engine) as session, session.begin():

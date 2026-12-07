@@ -27,6 +27,22 @@ from sqlalchemy.orm import Mapped, mapped_column
 from backend.db.base import Base, TimestampMixin, UuidPrimaryKeyMixin, VersionedMixin
 
 
+class ReportSimilarityJob(TimestampMixin, Base):
+    __tablename__ = "report_similarity_job"
+    __table_args__ = (
+        CheckConstraint("state IN ('PENDING','DONE','FAILED')", name="state"),
+        CheckConstraint("attempts BETWEEN 0 AND 3", name="attempts"),
+        Index("ix_report_similarity_job_queue", "state", "available_at"),
+    )
+    version_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("document_version.id", ondelete="CASCADE"), primary_key=True
+    )
+    state: Mapped[str] = mapped_column(String(12), default="PENDING", server_default="PENDING")
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    result: Mapped[Optional[dict]] = mapped_column(JSONB)
+
+
 class PublicationClaim(UuidPrimaryKeyMixin, TimestampMixin, VersionedMixin, Base):
     __tablename__ = "publication_claim"
     __table_args__ = (CheckConstraint("state IN ('SUBMITTED','ADVISOR_CONFIRMED','APPROVED','REJECTED','REVISION_REQUIRED')", name="state"),

@@ -11,6 +11,7 @@ import TopicDescriptionPreview from "../components/domain/TopicDescriptionPrevie
 import { RequirementList } from "../components/domain/TopicRequirements";
 import RegistrationForm from "../components/domain/RegistrationForm";
 import TopicEditor from "../components/domain/TopicEditor";
+import TopicRecommendations from "../components/domain/TopicRecommendations";
 import PageHeader from "../components/layout/PageHeader";
 import { SkeletonCard } from "../components/ui/Skeleton";
 import Dialog from "../components/ui/Dialog";
@@ -260,6 +261,7 @@ export default function TopicsPage({userId, context}: {userId: string; context: 
         ? <p role="status"><strong>{exportPreview.students} sinh viên · {exportPreview.theses} khóa luận</strong> sẽ được đưa vào danh sách.{exportPreview.missing_advisors > 0 && (" Có "+exportPreview.missing_advisors+" sinh viên chưa có GVHD chính thức; cột ghi chú sẽ đánh dấu.")}</p>
         : <p role="status" className="alert alert-info">Đợt này chưa có sinh viên đang thực hiện khóa luận. Hãy chọn đợt có hồ sơ đã được GV tiếp nhận.</p>)}
     </div></section>}
+    {student && context.actions.includes("registration:create") && <TopicRecommendations key={userId} userId={userId} rounds={rounds} />}
     <FilterBar
       search={{
         value: filter,

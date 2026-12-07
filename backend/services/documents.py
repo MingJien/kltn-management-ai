@@ -150,6 +150,9 @@ def rescan_version(session, user, thesis_id, document_id, version_id):
         raise HTTPException(409, "Tệp nhiễm mã độc; hãy nộp phiên bản mới")
     file_scanner.require_available()
     state = file_scanner.scan(file, storage_root() / Path(file.storage_key).name)
+    if item.document_type == "REPORT" and state == "CLEAN":
+        from backend.services.report_checks import enqueue
+        enqueue(session, version.id)
     audit(session, user, "DOCUMENT_FILE_SCANNED", "document_version", version.id, state)
     session.flush()
     result = document_out(session, item)
@@ -265,7 +268,10 @@ async def upload_version(session, user, thesis_id, document_id, request, expecte
             section="submissions&kind=" + item.document_type)
         if item.document_type == "REPORT":
             from backend.services.evaluation import report_submitted
+            from backend.services.report_checks import enqueue
             report_submitted(session, user, thesis)
+            if file.scan_state == "CLEAN":
+                enqueue(session, version.id)
         result = document_out(session, item)
         session.commit()
         return result

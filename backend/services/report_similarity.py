@@ -154,6 +154,16 @@ def grams(text):
     return set(zip(*(words[offset:] for offset in range(NGRAM))))
 
 
+def excerpt_around(text, phrase):
+    flat = " ".join(unicodedata.normalize("NFC", text).split())
+    words = list(WORDS.finditer(flat))
+    for index, word in enumerate(words[:len(words) - NGRAM + 1]):
+        if tuple(token.group().casefold() for token in words[index:index + NGRAM]) == phrase:
+            start = max(0, word.start() - 65)
+            return flat[start:start + 220]
+    return flat[:220]
+
+
 def text_matches(left,right):
     # Cross-source comparisons: a native paragraph can match OCR and vice versa.
     lookup = defaultdict(list)
@@ -173,10 +183,10 @@ def text_matches(left,right):
         for index,count in overlaps.items():
             if count>=3:
                 right_label,other,right_kind = right[index]
-                example = " ".join(min(left_grams & grams(other)))
+                phrase = min(left_grams & grams(other))
                 matches.append({"left":left_label,"right":right_label,"left_kind":left_kind,"right_kind":right_kind,
-                    "common_phrases":count,"example":example,
-                    "left_excerpt":" ".join(text.split())[:220],"right_excerpt":" ".join(other.split())[:220]})
+                    "common_phrases":count,"example":" ".join(phrase),
+                    "left_excerpt":excerpt_around(text, phrase),"right_excerpt":excerpt_around(other, phrase)})
     return sorted(matches,key=lambda match:(-match["common_phrases"],match["left"],match["right"]))[:20]
 
 

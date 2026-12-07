@@ -1,6 +1,6 @@
 # PostgreSQL `kltn_management`
 
-The application database uses 55 business tables and `alembic_version`. Current Alembic head is `20261119_0034`. This revision marks a defended thesis as completed when its latest archive submission has already been approved. It preserves the submitted files and approval history.
+The application database uses 56 business tables and `alembic_version`. Alembic revision `20261207_0036` adds the report comparison queue and version-specific results.
 
 | File | Purpose |
 | --- | --- |

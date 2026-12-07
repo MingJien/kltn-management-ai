@@ -1,5 +1,5 @@
--- Schema-only review snapshot at Alembic revision 20261119_0034.
--- 55 business tables plus alembic_version; each table has one complete CREATE TABLE statement.
+-- Schema-only review snapshot at Alembic revision 20261207_0036.
+-- 56 business tables plus alembic_version; each table has one complete CREATE TABLE statement.
 -- Columns, primary/foreign keys, UNIQUE, and CHECK constraints are defined in that statement.
 -- CREATE INDEX statements follow their tables; this file contains no ALTER TABLE statements.
 -- For an expendable empty PostgreSQL database only; this snapshot has no business data.
@@ -73,50 +73,6 @@ CREATE TABLE stored_file (
 
 CREATE INDEX ix_stored_file_sha256 ON stored_file (sha256);
 
-CREATE TABLE user_account (
-	external_subject VARCHAR(255),
-	email VARCHAR(255),
-	password_hash VARCHAR(255),
-	email_verified_at TIMESTAMP WITH TIME ZONE,
-	base_role VARCHAR(20) NOT NULL,
-	status VARCHAR(20) DEFAULT 'ACTIVE' NOT NULL,
-	id UUID NOT NULL,
-	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
-	updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
-	row_version INTEGER DEFAULT '1' NOT NULL,
-	CONSTRAINT pk_user_account PRIMARY KEY (id),
-	CONSTRAINT ck_user_account_base_role CHECK (base_role IN ('ADMIN','LECTURER','STUDENT')),
-	CONSTRAINT ck_user_account_status CHECK (status IN ('ACTIVE','LOCKED','DISABLED')),
-	CONSTRAINT ck_user_account_identity_present CHECK (external_subject IS NOT NULL OR email IS NOT NULL),
-	CONSTRAINT ck_user_account_local_credentials_pair CHECK ((email IS NULL AND password_hash IS NULL) OR (email IS NOT NULL AND password_hash IS NOT NULL)),
-	CONSTRAINT ck_user_account_email_normalized CHECK (email IS NULL OR email = lower(email)),
-	CONSTRAINT uq_user_account_external_subject UNIQUE (external_subject)
-);
-
-CREATE UNIQUE INDEX uq_user_account_email_lower ON user_account (lower(email)) WHERE email IS NOT NULL;
-
-CREATE TABLE audit_event (
-	actor_id UUID,
-	action VARCHAR(100) NOT NULL,
-	resource_type VARCHAR(100) NOT NULL,
-	resource_id UUID NOT NULL,
-	before_hash VARCHAR(64),
-	after_hash VARCHAR(64),
-	reason TEXT,
-	source_reference VARCHAR(500),
-	occurred_at TIMESTAMP WITH TIME ZONE NOT NULL,
-	correlation_id UUID NOT NULL,
-	id UUID NOT NULL,
-	CONSTRAINT pk_audit_event PRIMARY KEY (id),
-	CONSTRAINT fk_audit_event_actor_id_user_account FOREIGN KEY(actor_id) REFERENCES user_account (id) ON DELETE RESTRICT
-);
-
-CREATE INDEX ix_audit_event_correlation_id ON audit_event (correlation_id);
-
-CREATE INDEX ix_audit_event_occurred_id ON audit_event (occurred_at, id);
-
-CREATE INDEX ix_audit_event_resource_id ON audit_event (resource_id);
-
 CREATE TABLE department (
 	faculty_id UUID NOT NULL,
 	code VARCHAR(32) NOT NULL,
@@ -152,6 +108,52 @@ CREATE TABLE thesis_round (
 	CONSTRAINT ck_thesis_round_execution_start_pair CHECK ((execution_starts_on IS NULL AND execution_start_reference IS NULL) OR (execution_starts_on IS NOT NULL AND execution_start_reference IS NOT NULL AND length(trim(execution_start_reference)) >= 5)),
 	CONSTRAINT fk_thesis_round_academic_year_id_academic_year FOREIGN KEY(academic_year_id) REFERENCES academic_year (id) ON DELETE RESTRICT
 );
+
+CREATE TABLE user_account (
+	external_subject VARCHAR(255),
+	email VARCHAR(255),
+	password_hash VARCHAR(255),
+	email_verified_at TIMESTAMP WITH TIME ZONE,
+	avatar_file_id UUID,
+	base_role VARCHAR(20) NOT NULL,
+	status VARCHAR(20) DEFAULT 'ACTIVE' NOT NULL,
+	id UUID NOT NULL,
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+	updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+	row_version INTEGER DEFAULT '1' NOT NULL,
+	CONSTRAINT pk_user_account PRIMARY KEY (id),
+	CONSTRAINT ck_user_account_base_role CHECK (base_role IN ('ADMIN','LECTURER','STUDENT')),
+	CONSTRAINT ck_user_account_status CHECK (status IN ('ACTIVE','LOCKED','DISABLED')),
+	CONSTRAINT ck_user_account_identity_present CHECK (external_subject IS NOT NULL OR email IS NOT NULL),
+	CONSTRAINT ck_user_account_local_credentials_pair CHECK ((email IS NULL AND password_hash IS NULL) OR (email IS NOT NULL AND password_hash IS NOT NULL)),
+	CONSTRAINT ck_user_account_email_normalized CHECK (email IS NULL OR email = lower(email)),
+	CONSTRAINT uq_user_account_external_subject UNIQUE (external_subject),
+	CONSTRAINT fk_user_account_avatar_file_id_stored_file FOREIGN KEY(avatar_file_id) REFERENCES stored_file (id) ON DELETE RESTRICT
+);
+
+CREATE UNIQUE INDEX uq_user_account_email_lower ON user_account (lower(email)) WHERE email IS NOT NULL;
+
+CREATE TABLE audit_event (
+	actor_id UUID,
+	action VARCHAR(100) NOT NULL,
+	resource_type VARCHAR(100) NOT NULL,
+	resource_id UUID NOT NULL,
+	before_hash VARCHAR(64),
+	after_hash VARCHAR(64),
+	reason TEXT,
+	source_reference VARCHAR(500),
+	occurred_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	correlation_id UUID NOT NULL,
+	id UUID NOT NULL,
+	CONSTRAINT pk_audit_event PRIMARY KEY (id),
+	CONSTRAINT fk_audit_event_actor_id_user_account FOREIGN KEY(actor_id) REFERENCES user_account (id) ON DELETE RESTRICT
+);
+
+CREATE INDEX ix_audit_event_correlation_id ON audit_event (correlation_id);
+
+CREATE INDEX ix_audit_event_occurred_id ON audit_event (occurred_at, id);
+
+CREATE INDEX ix_audit_event_resource_id ON audit_event (resource_id);
 
 CREATE TABLE defense_council (
 	round_id UUID NOT NULL,
@@ -1116,6 +1118,22 @@ CREATE TABLE publication_claim (
 );
 
 CREATE INDEX ix_publication_claim_thesis ON publication_claim (thesis_id);
+
+CREATE TABLE report_similarity_job (
+	version_id UUID NOT NULL,
+	state VARCHAR(12) DEFAULT 'PENDING' NOT NULL,
+	attempts INTEGER DEFAULT '0' NOT NULL,
+	available_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+	result JSONB,
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+	updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+	CONSTRAINT pk_report_similarity_job PRIMARY KEY (version_id),
+	CONSTRAINT ck_report_similarity_job_state CHECK (state IN ('PENDING','DONE','FAILED')),
+	CONSTRAINT ck_report_similarity_job_attempts CHECK (attempts BETWEEN 0 AND 3),
+	CONSTRAINT fk_report_similarity_job_version_id_document_version FOREIGN KEY(version_id) REFERENCES document_version (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_report_similarity_job_queue ON report_similarity_job (state, available_at);
 
 CREATE TABLE signature_confirmation (
 	proposal_id UUID NOT NULL,

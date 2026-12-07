@@ -23,9 +23,9 @@ class FastEmbedProvider:
     dimension = 384
     model_name = MODEL_NAME
 
-    def __init__(self):
+    def __init__(self, *, local_files_only=False):
         from fastembed import TextEmbedding
-        self.model = TextEmbedding(model_name=self.model_name)
+        self.model = TextEmbedding(model_name=self.model_name, local_files_only=local_files_only)
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
         return [vector.tolist() for vector in self.model.embed(texts)]
@@ -105,7 +105,7 @@ class CorpusIndex:
 
     def search(
         self, query: str, *, scope: str, source_types: set[str] | None = None,
-        representation: str | None = None, limit: int = 5,
+        representation: str | None = None, limit: int = 5, production_only: bool = False,
     ) -> list[SearchHit]:
         if not query.strip() or not self.client.collection_exists(self.collection):
             return []
@@ -117,6 +117,8 @@ class CorpusIndex:
             filters.append(models.FieldCondition(key="source_type", match=models.MatchAny(any=sorted(source_types))))
         if representation:
             filters.append(models.FieldCondition(key="representation", match=models.MatchValue(value=representation)))
+        if production_only:
+            filters.append(models.FieldCondition(key="evaluation_only", match=models.MatchValue(value=False)))
         vector = self.embedding.embed_texts([query])[0]
         result = self.client.query_points(
             collection_name=self.collection, query=vector,
